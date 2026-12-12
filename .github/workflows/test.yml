@@ -23,6 +23,10 @@ jobs:
     if: github.repository == 'HanadaLee/ngx_http_qrcode_module'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        expr: [enabled, disabled]
     steps:
       - name: Check out module
         uses: actions/checkout@v6
@@ -35,6 +39,14 @@ jobs:
           repository: HanadaLee/nginx-ext
           ref: ${{ inputs.nginx_ref || '1.31.7' }}
           path: .ci/nginx
+          persist-credentials: false
+
+      - name: Check out ngx_expr_module
+        if: matrix.expr == 'enabled'
+        uses: actions/checkout@v6
+        with:
+          repository: HanadaLee/ngx_expr_module
+          path: .ci/ngx_expr_module
           persist-credentials: false
 
       - name: Check out weighttp
@@ -78,14 +90,14 @@ jobs:
 
       - name: Build and test
         env:
-          TEST_EXPR: disabled
+          TEST_EXPR: ${{ matrix.expr }}
         run: bash util/run-tests.sh
 
       - name: Upload failure logs
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: test-logs-disabled
+          name: test-logs-${{ matrix.expr }}
           path: |
             .ci/test-output/**/*.log
             .ci/test-output/run.log

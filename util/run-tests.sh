@@ -26,6 +26,13 @@ meson setup "$module_root/.ci/weighttp-build" "$module_root/.ci/weighttp"
 meson compile -C "$module_root/.ci/weighttp-build"
 export PATH="$module_root/.ci/weighttp-build/src:$PATH"
 
+if [[ ${TEST_EXPR:-disabled} == enabled ]]; then
+    configure_args+=(--add-module="$module_root/.ci/ngx_expr_module")
+    export TEST_NGINX_EXPR=1
+else
+    export TEST_NGINX_EXPR=0
+fi
+
 configure_args+=(--add-module="$module_root")
 
 cd "$nginx_source"

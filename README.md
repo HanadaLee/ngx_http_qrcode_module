@@ -1,172 +1,207 @@
+# ngx_http_qrcode_module
 
-# move to [nginx-lover/ngx_http_qrcode_module](https://github.com/nginx-lover/ngx_http_qrcode_module)
+The `ngx_http_qrcode_module` module generates QR codes and serves them as PNG images.
 
-ngx_http_qrcode_module
-======================
-![Branch master](https://img.shields.io/badge/branch-master-brightgreen.svg?style=flat-square)[![Build](https://api.travis-ci.org/detailyang/ngx_http_qrcode_module.svg)](https://travis-ci.org/detailyang/ngx_http_qrcode_module)[![GitHub license](https://img.shields.io/badge/license-MIT-blue.svg)](https://raw.githubusercontent.com/detailyang/ngx_http_qrcode_module/master/LICENSE)[![release](https://img.shields.io/github/release/detailyang/ngx_http_qrcode_module.svg)](https://github.com/detailyang/ngx_http_qrcode_module/releases)
+## Example Configuration
 
-Description
-===========
+```nginx
+http {
+    server {
+        listen 8080;
 
-ngx_http_qrcode_module is a an addon for Nginx to generate and serve QR code.
+        location = /qr {
+            qrcode_urlencode_txt $arg_text;
+            qrcode_casesensitive 1;
+            qrcode_size 240;
+            qrcode_margin 40;
+            qrcode_gen;
+        }
+    }
+}
+```
 
-Examples
-========
+A request for `/qr?text=Hello%20World` returns a QR code containing `Hello World`.
+
+## Installation
+
+Install the development files for libqrencode and libgd. To build the module into nginx, add `--add-module=/path/to/ngx_http_qrcode_module` to the `./configure` command.
+
+For conditional configuration, add `--add-module=/path/to/ngx_expr_module` before the QR code module.
+
+## Conditional Configuration
+
+With `ngx_expr_module`, each parameter can be selected independently in a `when` block. The first matching value in configuration order is used. Put an unconditional value after the conditional values or at an enclosing configuration level.
+
+```nginx
+http {
+    expr large str_eq $arg_size large;
+
+    qrcode_size 240;
+    qrcode_margin 40;
 
     server {
-      listen 80;
-      server_name  localhost;
+        listen 8080;
 
-      #set with constant
-      location /qr_with_con {
-        qrcode_fg_color FF0000;
-        qrcode_bg_color FFFFFF;
-        qrcode_level 2;
-        qrcode_hint 2;
-        qrcode_size 8;
-        qrcode_margin 2;
-        qrcode_version 2;
-        qrcode_txt "http://wwww.dcshi.com";
-        qrcode_casesensitive 1;
-        qrcode_gen;
-      }
+        location = /qr {
+            qrcode_urlencode_txt $arg_text;
+            qrcode_casesensitive 1;
 
-      large_client_header_buffers  8  512k;
-      #set with variables
-  	  location /qr_with_var {
-    		qrcode_fg_color $arg_fg_color;
-    		qrcode_bg_color $arg_bg_color;
-    		qrcode_level $arg_level;
-    		qrcode_hint $arg_hint;
-    		qrcode_size $arg_size;
-    		qrcode_margin $arg_margin;
-    		qrcode_version $arg_ver;
-    		qrcode_casesensitive $arg_case;
-    		qrcode_txt $arg_txt;
-            qrcode_cp $arg_cp;
-    		#qrcode_urlencode_txt $arg_txt;
+            when large {
+                qrcode_size 480;
+                qrcode_margin 88;
+            }
 
-    		qrcode_gen;
-  	  }
+            qrcode_gen;
+        }
     }
+}
+```
 
-curl "http://localhost/qr?size=6&fg_color=00FF00&bg_color=fff700&case=1&txt=12a&margin=2&level=0&hint=2&ver=2"
+A request for `/qr?text=Hello%20World&size=large` selects the larger size and margin. Without `size=large`, the location inherits both values from `http`.
 
-Dependencies
-============
-ngx_http_qrcode_module depends upon libqrencode and libgd. Please install these first.
-<br/>
-manual of libqrencode : http://fukuchi.org/works/qrencode/manual/
+## Directives
 
-Installation
-============
-Clone this responsitory git clone git@github.com:dcshi/ngx_http_qrcode_module.git.
-<br/>
-Download the Nginx source, extract and change the current working directory to the Nginx tree.
-<br/>
-Run configure with --add-module=/path/to/source/ngx_http_qrcode_module
-<br/>
-Run make and make install. make install will probably need root permissions.
-<br/>
+All directive parameters can contain variables. Values are evaluated when the request is processed. The `when` context requires `ngx_expr_module`.
 
-Refer to http://wiki.nginx.org/3rdPartyModules.
+### `qrcode_gen`
 
-Directives
-==========
-**Syntax**: ***qrcode_fg_color*** color      
-**Default**: qrcode_fg_color 000000       
-**Context**: http, server, location       
-**Description**: set the color of QRcode.        
-<br/>
+**Syntax:** `qrcode_gen;`
 
-**Syntax**: ***qrcode_bg_color*** color       
-**Default**: qrcode_bg_color FFFFFF        
-**Context**: http, server, location        
-**Description**: set the background color of QRcode.         
-<br/>
+**Default:** —
 
-**Syntax**: ***qrcode_level*** level          
-**Default**: qrcode_level 0        
-**Context**: http, server, location         
-**Description**: level of error correction, [0:3]. Refer to          http://fukuchi.org/works/qrencode/manual/qrencode_8h.html#a35d70229ba985c61bbdab27b0f65740e       
-<br/>
+**Context:** `location`
 
-**Syntax**: ***qrcode_hint*** hint       
-**Default**: qrcode_hint 2          
-**Context**: http, server, location          
-**Description**: encoding mode. Refer to            http://fukuchi.org/works/qrencode/manual/qrencode_8h.html#ab7ec78b96e63c8f019bb328a8d4f55db          
-<br/>
+Enables QR code generation in the current location. The response has the `image/png` content type. A nonempty value from [`qrcode_txt`](#qrcode_txt) or [`qrcode_urlencode_txt`](#qrcode_urlencode_txt) is required.
 
-**Syntax**: ***qrcode_size*** size          
-**Default**: qrcode_size 4
-**Context**: http, server, location        
-**Description**: size of qrcode image.(pixel)        
-<br/>
+### `qrcode_txt`
 
-**Syntax**: ***qrcode_margin*** margin        
-**Default**: qrcode_margin 4      
-**Context**: http, server, location        
-**Description**: margin of qrcode image.(pixel)        
-<br/>
+**Syntax:** `qrcode_txt text;`
 
-**Syntax**: ***qrcode_version*** version           
-**Default**: qrcode_version 1        
-**Context**: http, server, location       
-**Description**: version of the symbol.it should less 10.        
-<br/>
+**Default:** —
 
-**Syntax**: ***qrcode_casesensitive*** [1 | 0]       
-**Default**: qrcode_casesensitive off     
-**Context**: http, server, location       
-**Description**: case-sensitive(1) or not(0)       
-<br/>
+**Context:** `http`, `server`, `location`, `when`
 
-**Syntax**: ***qrcode_txt*** txt         
-**Default**: none         
-**Context**: http, server, location       
-**Description**: the txt you want to encode.       
-<br/>
+Sets the text to encode without percent-decoding it. This directive and [`qrcode_urlencode_txt`](#qrcode_urlencode_txt) set the same parameter. If both are specified in the same context for the same condition, the last one takes effect.
 
-**Syntax**: ***qrcode_urlencode_txt*** txt       
-**Default**: none       
-**Context**: http, server, location     
-**Description**: the txt you want to encode. Different from qrcode_txt, the directive will urldecode first. Just http%3a%2f%2fdcshi.com%3fa%3db%26c%3dd => http://dcshi.com?a=b&c=d        
-<br/>
+### `qrcode_urlencode_txt`
 
-**Syntax**: ***qrcode_cp*** txt           
-**Default**: none       
-**Context**: http, server, location      
-**Description**: the center picture encoding by base64     
-<br/>
+**Syntax:** `qrcode_urlencode_txt text;`
 
-**Syntax**: ***qrcode_gen***      
-**Default**: none     
-**Context**: http, server, location      
-**Description**: generate QRcode.        
-<br/>
+**Default:** —
 
-Author
-======
-dcshi(施俊伟) <dcshi@qq.com>
-detailyang  <detailyang@gmail.com>
+**Context:** `http`, `server`, `location`, `when`
 
-Copyright and License
-=====================
-This module is licensed under the BSD license.         
-Copyright (C) 2013, by dcshi(施俊伟). <dcshi@qq.com>       
-Copyright (C) 2016, by detailyang. <detailyang@gmail.com>            
+Sets the text to encode after decoding `%XX` escapes. A `+` remains a literal plus sign. Use `%20` for a space.
+
+### `qrcode_casesensitive`
+
+**Syntax:** `qrcode_casesensitive 0 | 1;`
+
+**Default:** `qrcode_casesensitive 0;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Controls whether the encoder preserves letter case. Set the value to `1` for case-sensitive data such as URL paths and tokens.
+
+### `qrcode_size`
+
+**Syntax:** `qrcode_size size;`
+
+**Default:** `qrcode_size 4;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the target width of the QR code in pixels, excluding the margin. Each square in the code occupies a whole number of pixels, with a minimum of one pixel per side. For example, a 21-square code with a target width of `240` is rendered at 231 pixels before margins are added.
+
+### `qrcode_margin`
+
+**Syntax:** `qrcode_margin size;`
+
+**Default:** `qrcode_margin 4;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the width of the blank border in pixels on each side of the QR code. A value of `0` removes the border.
+
+### `qrcode_fg_color`
+
+**Syntax:** `qrcode_fg_color color;`
+
+**Default:** `qrcode_fg_color 000000;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the foreground color as six hexadecimal RGB digits without a leading `#`, for example `002244`.
+
+### `qrcode_bg_color`
+
+**Syntax:** `qrcode_bg_color color;`
+
+**Default:** `qrcode_bg_color FFFFFF;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the background color as six hexadecimal RGB digits without a leading `#`. The margin uses the same color.
+
+### `qrcode_level`
+
+**Syntax:** `qrcode_level 0 | 1 | 2 | 3;`
+
+**Default:** `qrcode_level 0;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the error correction level. The values `0`, `1`, `2`, and `3` correspond to L, M, Q, and H, respectively. A higher level increases error correction and can require a larger symbol.
+
+### `qrcode_version`
+
+**Syntax:** `qrcode_version number;`
+
+**Default:** `qrcode_version 1;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the minimum QR code version from `1` to `10`. A value of `0` lets libqrencode select the smallest version that fits the input. The encoder can use a larger version if necessary.
+
+### `qrcode_hint`
+
+**Syntax:** `qrcode_hint 2 | 3;`
+
+**Default:** `qrcode_hint 2;`
+
+**Context:** `http`, `server`, `location`, `when`
+
+Sets the encoding hint for libqrencode. Use `2` for byte data, including UTF-8 text, or `3` for Kanji encoded in Shift-JIS.
+
+### `qrcode_cp`
+
+**Syntax:** `qrcode_cp image;`
+
+**Default:** —
+
+**Context:** `http`, `server`, `location`, `when`
+
+Places a Base64-encoded PNG image at the center of the QR code without resizing it. Supply only the Base64 data, without a data URI prefix. An empty value disables the overlay.
+
+## Authors
+
+- dcshi (施俊伟) <dcshi@qq.com>
+- detailyang <detailyang@gmail.com>
+
+## Copyright and License
+
+This module is licensed under the BSD license.
+
+- Copyright (C) 2013, by dcshi(施俊伟). <dcshi@qq.com>
+- Copyright (C) 2016, by detailyang. <detailyang@gmail.com>
+- Copyright (C) Hanada
+
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
 
-  * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+- Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
 
-  * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and
-      the following disclaimer in the documentation and/or other materials provided with the distribution.
+- Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
 
-THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
-INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED.
-IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY,
-OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS;
-OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
-OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.

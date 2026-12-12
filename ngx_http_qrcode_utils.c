@@ -1,293 +1,38 @@
-/*===============================================================
-*   Copyright (C) 2013 All rights reserved.
-*
-*   Filename：ngx_http_qrcode_utils.c
-*   Author ：dcshi
-*   Created：2013-02-02
-================================================================*/
 
+/*
+ * Copyright (C) 2013 dcshi. All rights reserved.
+ * Copyright (C) Hanada
+ */
+
+
+#include <ngx_config.h>
+#include <ngx_core.h>
+#include <ngx_http.h>
+
+#if (NGX_EXPR)
+#include <ngx_http_expr_module.h>
+#endif
+
+#include <qrencode.h>
 #include "ngx_http_qrcode_utils.h"
 
-static ngx_int_t ngx_http_qrcode_set_fg_color(ngx_http_request_t *r,
-    ngx_int_t *color, ngx_array_t *compiled_args);
 
-static ngx_int_t ngx_http_qrcode_set_bg_color(ngx_http_request_t *r,
-    ngx_int_t *color, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_level(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_hint(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_size(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_margin(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_version(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_casesensitive(ngx_http_request_t *r,
-    ngx_int_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t ngx_http_qrcode_set_content(ngx_http_request_t *r,
-    ngx_str_t *val, ngx_array_t *compiled_args, ngx_int_t urlencode);
-
-static ngx_int_t ngx_http_qrcode_set_cp(ngx_http_request_t *r,
-    ngx_str_t *val, ngx_array_t *compiled_args);
-
-static ngx_int_t
-ngx_http_qrcode_eval_cmd_args(ngx_http_request_t *r,
-    ngx_http_qrcode_cmd_t *cmd, ngx_array_t *compiled_args);
+static ngx_int_t ngx_http_qrcode_color(ngx_str_t *value, ngx_int_t *color);
 
 
 static ngx_int_t
-ngx_http_qrcode_set_fg_color(ngx_http_request_t *r, ngx_int_t *color,
-    ngx_array_t *compiled_args)
+ngx_http_qrcode_color(ngx_str_t *value, ngx_int_t *color)
 {
-    ngx_int_t   i;
-    ngx_str_t  *arg;
+    ngx_uint_t  i;
 
-    arg = compiled_args->elts;
-
-    if (arg[0].len != 6) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode foreground color \"%V\"", arg);
+    if (value->len != 6) {
         return NGX_ERROR;
     }
 
     for (i = 0; i < 3; i++) {
-        color[i] = ngx_hextoi(arg[0].data + i * 2, 2);
-    }
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_bg_color(ngx_http_request_t *r, ngx_int_t *color,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   i;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    if (arg[0].len != 6) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode background color \"%V\"", arg);
-        return NGX_ERROR;
-    }
-
-    for (i = 0; i < 3; i++) {
-        color[i] = ngx_hextoi(arg[0].data + i * 2, 2);
-    }
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_level(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc < 0 || rc > 3) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode level \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_hint(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc == NGX_ERROR) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode hint \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_size(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc == NGX_ERROR) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode size \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_margin(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc == NGX_ERROR) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode margin \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_version(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc < 0 || rc > 10) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode version \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_casesensitive(ngx_http_request_t *r, ngx_int_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_int_t   rc;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-
-    rc = ngx_atoi(arg[0].data, arg[0].len);
-    if (rc < 0 || rc > 1) {
-        ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                      "invalid qrcode casesensitive value \"%V\"", arg);
-        return rc;
-    }
-
-    *val = rc;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_content(ngx_http_request_t *r, ngx_str_t *val,
-    ngx_array_t *compiled_args, ngx_int_t urlencode)
-{
-    u_char     *p;
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-    *val = arg[0];
-
-    if (urlencode == 1) {
-        p = ngx_pcalloc(r->pool, arg->len);
-        if (p == NULL) {
+        color[i] = ngx_hextoi(value->data + i * 2, 2);
+        if (color[i] == NGX_ERROR) {
             return NGX_ERROR;
-        }
-
-        val->data = p;
-
-        ngx_unescape_uri(&p, &arg->data, arg->len, 0);
-        val->len = p - val->data;
-    }
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_set_cp(ngx_http_request_t *r, ngx_str_t *val,
-    ngx_array_t *compiled_args)
-{
-    ngx_str_t  *arg;
-
-    arg = compiled_args->elts;
-    val->data = arg[0].data;
-    val->len = arg[0].len;
-
-    return NGX_OK;
-}
-
-
-static ngx_int_t
-ngx_http_qrcode_eval_cmd_args(ngx_http_request_t *r,
-    ngx_http_qrcode_cmd_t *cmd, ngx_array_t *compiled_args)
-{
-    ngx_str_t                       *arg;
-    ngx_uint_t                       i;
-    ngx_http_qrcode_arg_template_t  *value;
-
-    value = cmd->args->elts;
-
-    for (i = 0; i < cmd->args->nelts; i++) {
-        arg = ngx_array_push(compiled_args);
-
-        if (arg == NULL) {
-            return NGX_HTTP_INTERNAL_SERVER_ERROR;
-        }
-
-        if (value[i].lengths == NULL) {
-            *arg = value[i].raw_value;
-
-        } else {
-            if (ngx_http_script_run(r, arg, value[i].lengths->elts,
-                                    0, value[i].values->elts)
-                == NULL)
-            {
-                return NGX_HTTP_INTERNAL_SERVER_ERROR;
-            }
         }
     }
 
@@ -296,120 +41,118 @@ ngx_http_qrcode_eval_cmd_args(ngx_http_request_t *r,
 
 
 ngx_int_t
-ngx_http_qrcode_compile_args(ngx_http_request_t *r,
-    ngx_http_qrcode_loc_conf_t *qlcf)
+ngx_http_qrcode_options(ngx_http_request_t *r, ngx_http_qrcode_loc_conf_t *conf,
+    ngx_http_qrcode_options_t *opts)
 {
-    ngx_int_t                rc;
-    ngx_uint_t               i;
-    ngx_array_t             *cmds, *compiled_args;
-    ngx_http_qrcode_cmd_t   *cmd;
+    u_char                   *p, *src;
+    ngx_str_t                 value;
+    ngx_int_t                 n;
+    ngx_uint_t                i;
+    ngx_http_qrcode_param_t  *param;
 
-    compiled_args = NULL;
-    rc = NGX_OK;
+    ngx_memzero(opts, sizeof(ngx_http_qrcode_options_t));
 
-    cmds = qlcf->cmds;
+    opts->bg_color[0] = 255;
+    opts->bg_color[1] = 255;
+    opts->bg_color[2] = 255;
+    opts->level = QR_ECLEVEL_L;
+    opts->hint = QR_MODE_8;
+    opts->size = 4;
+    opts->margin = 4;
+    opts->version = 1;
 
-    if (cmds == NULL) {
-        return NGX_DECLINED;
+    for (i = 0; i < NGX_HTTP_QRCODE_PARAMS; i++) {
+#if (NGX_EXPR)
+        param = ngx_http_get_expr_ptr_value(r, conf->params[i]);
+#else
+        param = conf->params[i];
+#endif
+        if (param == NULL) {
+            continue;
+        }
+
+        if (ngx_http_complex_value(r, &param->value, &value) != NGX_OK) {
+            return NGX_ERROR;
+        }
+
+        switch (i) {
+
+        case NGX_HTTP_QRCODE_FG_COLOR:
+            if (ngx_http_qrcode_color(&value, opts->fg_color) != NGX_OK) {
+                return NGX_ERROR;
+            }
+            continue;
+
+        case NGX_HTTP_QRCODE_BG_COLOR:
+            if (ngx_http_qrcode_color(&value, opts->bg_color) != NGX_OK) {
+                return NGX_ERROR;
+            }
+            continue;
+
+        case NGX_HTTP_QRCODE_TXT:
+            if (param->unescape) {
+                src = value.data;
+                p = ngx_pnalloc(r->pool, value.len + 1);
+                if (p == NULL) {
+                    return NGX_ERROR;
+                }
+
+                opts->txt.data = p;
+                ngx_unescape_uri(&p, &src, value.len, 0);
+                *p = '\0';
+                opts->txt.len = p - opts->txt.data;
+
+            } else {
+                opts->txt = value;
+            }
+            continue;
+
+        case NGX_HTTP_QRCODE_CP:
+            opts->cp = value;
+            continue;
+        }
+
+        n = ngx_atoi(value.data, value.len);
+        if (n == NGX_ERROR || n > INT_MAX) {
+            return NGX_ERROR;
+        }
+
+        switch (i) {
+
+        case NGX_HTTP_QRCODE_LEVEL:
+            if (n > 3) {
+                return NGX_ERROR;
+            }
+            opts->level = n;
+            break;
+
+        case NGX_HTTP_QRCODE_HINT:
+            opts->hint = n;
+            break;
+
+        case NGX_HTTP_QRCODE_SIZE:
+            opts->size = n;
+            break;
+
+        case NGX_HTTP_QRCODE_MARGIN:
+            opts->margin = n;
+            break;
+
+        case NGX_HTTP_QRCODE_VERSION:
+            if (n > 10) {
+                return NGX_ERROR;
+            }
+            opts->version = n;
+            break;
+
+        case NGX_HTTP_QRCODE_CASESENSITIVE:
+            if (n > 1) {
+                return NGX_ERROR;
+            }
+            opts->casesensitive = n;
+            break;
+        }
     }
 
-    cmd = cmds->elts;
-
-    for (i = 0; i < cmds->nelts; i++) {
-        if (cmd[i].args) {
-            compiled_args =
-                ngx_array_create(r->pool, cmd[i].args->nelts,
-                                 sizeof(ngx_str_t));
-
-            if (compiled_args == NULL) {
-                return NGX_HTTP_INTERNAL_SERVER_ERROR;
-            }
-
-            rc = ngx_http_qrcode_eval_cmd_args(r, &cmd[i], compiled_args);
-
-            if (rc != NGX_OK) {
-                ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                              "failed to evaluate qrcode arguments");
-                return rc;
-            }
-        }
-
-        switch (cmd[i].cfg_code) {
-
-        case qrcode_cfg_fg_color:
-            rc = ngx_http_qrcode_set_fg_color(r, qlcf->fg_color,
-                                              compiled_args);
-            break;
-
-        case qrcode_cfg_bg_color:
-            rc = ngx_http_qrcode_set_bg_color(r, qlcf->bg_color,
-                                              compiled_args);
-            break;
-
-        case qrcode_cfg_level:
-            rc = ngx_http_qrcode_set_level(r, &qlcf->level, compiled_args);
-            break;
-
-        case qrcode_cfg_hint:
-            rc = ngx_http_qrcode_set_hint(r, &qlcf->hint, compiled_args);
-            break;
-
-        case qrcode_cfg_size:
-            rc = ngx_http_qrcode_set_size(r, &qlcf->size, compiled_args);
-            break;
-
-        case qrcode_cfg_margin:
-            rc = ngx_http_qrcode_set_margin(r, &qlcf->margin, compiled_args);
-            break;
-
-        case qrcode_cfg_version:
-            rc = ngx_http_qrcode_set_version(r, &qlcf->version,
-                                             compiled_args);
-            break;
-
-        case qrcode_cfg_txt:
-            rc = ngx_http_qrcode_set_content(r, &qlcf->txt, compiled_args, 0);
-            break;
-
-        case qrcode_cfg_urlencode_txt:
-            rc = ngx_http_qrcode_set_content(r, &qlcf->txt, compiled_args, 1);
-            break;
-
-        case qrcode_cfg_casesensitive:
-            rc = ngx_http_qrcode_set_casesensitive(r, &qlcf->casesensitive,
-                                                   compiled_args);
-            break;
-
-        case qrcode_cfg_cp:
-            rc = ngx_http_qrcode_set_cp(r, &qlcf->cp, compiled_args);
-            break;
-
-        default:
-            ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-                          "unknown qrcode configuration code: %d",
-                          cmd[i].cfg_code);
-            return NGX_HTTP_INTERNAL_SERVER_ERROR;
-        }
-
-        if (rc != NGX_OK) {
-            return rc;
-        }
-    }
-
-    ngx_log_error(NGX_LOG_DEBUG, r->connection->log, 0,
-                  "fg_color %xd%xd%xd, "
-                  "bg_color %xd%xd%xd, "
-                  "level %d, "
-                  "hint %d, "
-                  "size %d, "
-                  "margin %d, "
-                  "version %d, "
-                  "casesensitive %d, "
-                  "txt %V",
-                  qlcf->fg_color[0], qlcf->fg_color[1], qlcf->fg_color[2],
-                  qlcf->bg_color[0], qlcf->bg_color[1], qlcf->bg_color[2],
-                  qlcf->level, qlcf->hint, qlcf->size, qlcf->margin,
-                  qlcf->version, qlcf->casesensitive, &qlcf->txt);
-
-    return NGX_OK;
+    return opts->txt.len ? NGX_OK : NGX_ERROR;
 }

@@ -1,65 +1,61 @@
-/*===============================================================
-*   Copyright (C) 2013 All rights reserved.
-*
-*   Filename：ngx_http_qrcode_module.h
-*   Author ：dcshi
-*   Created：2013-02-02
-================================================================*/
 
-#ifndef NGX_HTTP_QRCODE_MODULE_H
-#define NGX_HTTP_QRCODE_MODULE_H
+/*
+ * Copyright (C) 2013 dcshi. All rights reserved.
+ * Copyright (C) Hanada
+ */
 
+
+#ifndef _NGX_HTTP_QRCODE_MODULE_H_INCLUDED_
+#define _NGX_HTTP_QRCODE_MODULE_H_INCLUDED_
+
+
+#include <ngx_config.h>
 #include <ngx_core.h>
 #include <ngx_http.h>
-#include <nginx.h>
+
 
 typedef enum {
-    qrcode_cfg_fg_color = 0,
-    qrcode_cfg_bg_color,
-    qrcode_cfg_level,
-    qrcode_cfg_hint,
-    qrcode_cfg_size,
-    qrcode_cfg_margin,
-    qrcode_cfg_version,
-    qrcode_cfg_txt,
-    qrcode_cfg_urlencode_txt,
-    qrcode_cfg_casesensitive,
-    qrcode_cfg_cp,
-} ngx_http_qrcode_cfg_t;
-
-
-/* represent a config directive (or command) like "qrcode_fg_color #FFOOFF". */
-typedef struct {
-    ngx_http_qrcode_cfg_t  cfg_code;
-    ngx_array_t            *args;
-} ngx_http_qrcode_cmd_t;
+    NGX_HTTP_QRCODE_FG_COLOR,
+    NGX_HTTP_QRCODE_BG_COLOR,
+    NGX_HTTP_QRCODE_LEVEL,
+    NGX_HTTP_QRCODE_HINT,
+    NGX_HTTP_QRCODE_SIZE,
+    NGX_HTTP_QRCODE_MARGIN,
+    NGX_HTTP_QRCODE_VERSION,
+    NGX_HTTP_QRCODE_CASESENSITIVE,
+    NGX_HTTP_QRCODE_TXT,
+    NGX_HTTP_QRCODE_CP,
+    NGX_HTTP_QRCODE_PARAMS
+} ngx_http_qrcode_param_e;
 
 
 typedef struct {
-    /* holds the raw string of the argument value */
-    ngx_str_t    raw_value;
-
-    /* fields "lengths" and "values" are set by
-     * the function ngx_http_script_compile,
-     * if the argument value indeed contains
-     * nginx variables like "$foo" */
-    ngx_array_t  *lengths;
-    ngx_array_t  *values;
-} ngx_http_qrcode_arg_template_t;
+    ngx_http_complex_value_t   value;
+    ngx_flag_t                 unescape;
+} ngx_http_qrcode_param_t;
 
 
 typedef struct {
-    ngx_int_t     bg_color[3];      /* qrcode color */
-    ngx_int_t     fg_color[3];      /* background color */
-    ngx_int_t     level;            /* error correction level */
-    ngx_int_t     hint;             /* encoding mode */
-    ngx_int_t     size;             /* image size */
-    ngx_int_t     margin;           /* image margin */
-    ngx_int_t     version;          /* symbol version */
-    ngx_int_t     casesensitive;    /* case-sensitive flag */
-    ngx_str_t     txt;
-    ngx_str_t     cp;               /* center picture */
-    ngx_array_t  *cmds;
+#if (NGX_EXPR)
+    ngx_array_t               *params[NGX_HTTP_QRCODE_PARAMS];
+#else
+    ngx_http_qrcode_param_t   *params[NGX_HTTP_QRCODE_PARAMS];
+#endif
 } ngx_http_qrcode_loc_conf_t;
 
-#endif
+
+typedef struct {
+    ngx_int_t                  fg_color[3];
+    ngx_int_t                  bg_color[3];
+    ngx_int_t                  level;
+    ngx_int_t                  hint;
+    ngx_int_t                  size;
+    ngx_int_t                  margin;
+    ngx_int_t                  version;
+    ngx_int_t                  casesensitive;
+    ngx_str_t                  txt;
+    ngx_str_t                  cp;
+} ngx_http_qrcode_options_t;
+
+
+#endif /* _NGX_HTTP_QRCODE_MODULE_H_INCLUDED_ */

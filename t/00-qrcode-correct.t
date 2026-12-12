@@ -100,3 +100,66 @@ __DATA__
 [
 "123"
 ]
+
+=== TEST 3: defaults and inherited text
+--- http_config
+    qrcode_txt DEFAULT;
+    qrcode_fg_color 001122;
+--- config
+    qrcode_size 240;
+    location = /qr {
+        qrcode_margin 12;
+        qrcode_gen;
+    }
+--- request
+GET /qr
+--- response_headers
+Content-Type: image/png
+--- response_body_filters eval
+[\&main::qrdecode]
+--- response_body: DEFAULT
+
+=== TEST 4: HEAD sends the image headers without a body
+--- config
+    location = /qr {
+        qrcode_txt HEAD;
+        qrcode_gen;
+    }
+--- request
+HEAD /qr
+--- response_headers
+Content-Type: image/png
+--- response_body
+
+=== TEST 5: select each parameter independently on successive requests
+--- skip_eval: 6: !$ENV{TEST_NGINX_EXPR}
+--- http_config
+    expr custom str_eq $arg_mode custom;
+    qrcode_txt DEFAULT;
+    qrcode_size 240;
+    when custom {
+        qrcode_fg_color 002244;
+        qrcode_bg_color FFFFFE;
+        qrcode_casesensitive 1;
+    }
+--- config
+    when custom {
+        qrcode_margin 12;
+        qrcode_level 1;
+        qrcode_hint 2;
+        qrcode_version 2;
+    }
+    location = /qr {
+        when custom {
+            qrcode_urlencode_txt $arg_text;
+            qrcode_size 300;
+            qrcode_cp $arg_cp;
+        }
+        qrcode_gen;
+    }
+--- request eval
+["GET /qr", "GET /qr?mode=custom&text=mixed%20Case", "GET /qr"]
+--- response_body_filters eval
+[\&main::qrdecode]
+--- response_body eval
+["DEFAULT", "mixed Case", "DEFAULT"]

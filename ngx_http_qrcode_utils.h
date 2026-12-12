@@ -1,17 +1,22 @@
-/*===============================================================
-*   Copyright (C) 2013 All rights reserved.
-*
-*   Filename：ngx_http_qrcode_utils.h
-*   Author ：dcshi
-*   Created：2013-02-02
-================================================================*/
 
-#ifndef NGX_HTTP_QRCODE_UTILS_H
-#define NGX_HTTP_QRCODE_UTILS_H
+/*
+ * Copyright (C) 2013 dcshi. All rights reserved.
+ * Copyright (C) Hanada
+ */
 
+
+#ifndef _NGX_HTTP_QRCODE_UTILS_H_INCLUDED_
+#define _NGX_HTTP_QRCODE_UTILS_H_INCLUDED_
+
+
+#include <ngx_config.h>
+#include <ngx_core.h>
+#include <ngx_http.h>
 #include "ngx_http_qrcode_module.h"
 
-ngx_int_t ngx_http_qrcode_compile_args(ngx_http_request_t *r,
-    ngx_http_qrcode_loc_conf_t *qlcf);
 
-#endif
+ngx_int_t ngx_http_qrcode_options(ngx_http_request_t *r,
+    ngx_http_qrcode_loc_conf_t *conf, ngx_http_qrcode_options_t *opts);
+
+
+#endif /* _NGX_HTTP_QRCODE_UTILS_H_INCLUDED_ */
